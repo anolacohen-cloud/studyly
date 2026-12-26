@@ -1,0 +1,639 @@
+async function createGro
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studyly</title>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f8f5ff;color:#33264b;font-family:Arial,sans-serif}
+header{background:#8865c9;color:white;padding:20px;text-align:center}
+header h1{margin:0;font-size:29px}
+header p{margin:6px 0 0}
+main{max-width:950px;margin:auto;padding:18px}
+.page{display:none}
+.page.active{display:block}
+.card{background:white;border-radius:18px;padding:18px;margin:12px 0;box-shadow:0 3px 14px #6c529414}
+h2{color:#7650b5}
+h3{margin-top:0}
+input,textarea,select{width:100%;padding:12px;border:1px solid #ded2f3;border-radius:10px;margin:7px 0;font:inherit}
+textarea{min-height:110px;resize:vertical}
+button{background:#8865c9;color:white;border:0;border-radius:11px;padding:11px 16px;margin:5px;cursor:pointer;font-size:15px}
+button.secondary{background:#eee7fa;color:#6845a5}
+button.danger{background:#bd5367}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px}
+.tile{background:#eee7fa;color:#563b85;padding:20px 10px;border-radius:16px;text-align:center;cursor:pointer;font-weight:bold;min-height:85px}
+.item{border:1px solid #eee5fa;border-radius:12px;padding:12px;margin:9px 0;background:#fff}
+.small{font-size:13px;color:#81768e}
+.topbuttons{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+.hidden{display:none!important}
+#toast{position:fixed;bottom:15px;left:15px;right:15px;background:#46345f;color:white;padding:14px;border-radius:12px;display:none;z-index:10}
+#qrcode{margin:15px auto;width:max-content}
+.message{background:#f1ebfb;border-radius:12px;padding:10px;margin:8px 0}
+.message.mine{background:#e3d7fa}
+</style>
+</head>
+
+<body>
+<header>
+<h1>Studyly</h1>
+<p>לומדים ביחד, מצליחים ביחד 💜</p>
+</header>
+
+<main>
+
+<section id="auth" class="page active">
+<div class="card">
+<h2>ברוכה הבאה ל־Studyly</h2>
+<p>התחברי לחשבון שלך או צרי חשבון חדש.</p>
+<input id="email" type="email" placeholder="כתובת דוא״ל">
+<input id="password" type="password" placeholder="סיסמה">
+<button onclick="register()">הרשמה</button>
+<button class="secondary" onclick="login()">התחברות</button>
+<p id="authMessage" class="small"></p>
+</div>
+</section>
+
+<section id="profileSetup" class="page">
+<div class="card">
+<h2>יצירת פרופיל</h2>
+<p>בחרי שם משתמש ייחודי שיוכלו לחפש כדי למצוא אותך.</p>
+<input id="username" placeholder="שם משתמש באנגלית או בעברית">
+<button onclick="saveProfile()">שמירת פרופיל</button>
+</div>
+</section>
+
+<section id="home" class="page">
+<div class="card">
+<div class="topbuttons">
+<span id="welcome"></span>
+<button class="secondary" onclick="logout()">התנתקות</button>
+</div>
+<h2>מסך הבית</h2>
+<div class="grid">
+<div class="tile" onclick="showPage('learn')">📚<br>הלמידה שלי</div>
+<div class="tile" onclick="showPage('exams')">📝<br>המבחנים שלי</div>
+<div class="tile" onclick="showPage('schedule')">📅<br>לוח זמנים</div>
+<div class="tile" onclick="showPage('progress')">📊<br>ההתקדמות שלי</div>
+<div class="tile" onclick="showPage('groups')">👩‍🏫<br>כיתות לימוד</div>
+<div class="tile" onclick="showPage('tutor')">🤖<br>Studyly AI</div>
+<div class="tile" onclick="showPage('mail')">✉️<br>הדואר שלי</div>
+<div class="tile" onclick="showPage('profilePage')">👤<br>הפרופיל שלי</div>
+</div>
+</div>
+</section>
+
+<section id="learn" class="page">
+<div class="topbuttons"><button onclick="goBack()">← חזרה</button><button class="secondary" onclick="goHome()">בית</button></div>
+<div class="card">
+<h2>הלמידה שלי</h2>
+<input id="subjectName" placeholder="שם מקצוע חדש">
+<button onclick="addSubject()">הוספת מקצוע</button>
+<div id="subjects"></div>
+</div>
+</section>
+
+<section id="notebook" class="page">
+<div class="topbuttons"><button onclick="goBack()">← חזרה</button><button class="secondary" onclick="goHome()">בית</button></div>
+<div class="card">
+<h2 id="notebookTitle">המחברת שלי</h2>
+<input id="summaryTitle" placeholder="כותרת הסיכום">
+<select id="paper">
+<option value="plain">דף חלק</option>
+<option value="lines">שורות</option>
+<option value="grid">משבצות</option>
+</select>
+<textarea id="summaryContent" placeholder="כתבי כאן את הסיכום שלך..."></textarea>
+<button onclick="saveSummary()">שמירת סיכום</button>
+<div id="summaries"></div>
+</div>
+</section>
+
+<section id="exams" class="page">
+<div class="topbuttons"><button onclick="goBack()">← חזרה</button><button class="secondary" onclick="goHome()">בית</button></div>
+<div class="card">
+<h2>המבחנים שלי</h2>
+<input id="examName" placeholder="שם המבחן">
+<input id="examDate" type="date">
+<textarea id="examTopics" placeholder="נושאים למבחן"></textarea>
+<button onclick="addExam()">הוספת מבחן</button>
+<div id="examList"></div>
+</div>
+</section>
+
+<section id="schedule" class="page">
+<div class="topbuttons"><button onclick="goBack()">← חזרה</button><button class="secondary" onclick="goHome()">בית</button></div>
+<div class="card">
+<h2>לוח הזמנים שלי</h2>
+<input id="taskName" placeholder="מה צריך לעשות?">
+<input id="taskDate" type="date">
+<input id="taskTime" type="time">
+<button onclick="addTask()">הוספת משימה</button>
+<div id="taskList"></div>
+</div>
+</section>
+
+<section id="progress" class="page">
+<div class="topbuttons"><button onclick="goBack()">← חזרה</button><button class="secondary" onclick="goHome()">בית</button></div>
+<div class="card">
+<h2>ההתקדמות שלי</h2>
+<div id="progressInfo"></div>
+</div>
+</section>
+
+<section id="groups" class="page">
+<div class="topbuttons"><button onclick="goBack()">← חזרה</button><button class="secondary" onclick="goHome()">בית</button></div>
+<div class="card">
+<h2>כיתות הלימוד שלי 👩‍🏫</h2>
+<input id="groupName" placeholder="שם הכיתה">
+<button onclick="createGroup()">יצירת כיתה</button>
+<hr>
+<h3>הצטרפות לכיתה</h3>
+<input id="joinCode" placeholder="קוד הזמנה">
+<button onclick="joinGroup()">הצטרפות באמצעות קוד</button>
+<h3>מציאת חברה לפי שם משתמש</h3>
+<input id="findUsername" placeholder="שם המשתמש המדויק">
+<button onclick="findUser()">חיפוש משתמשת</button>
+<div id="userResult"></div>
+<div id="groupList"></div>
+</div>
+</section>
+
+<section id="groupRoom" class="page">
+<div class="topbuttons"><button onclick="goBack()">← חזרה</button><button class="secondary" onclick="goHome()">בית</button></div>
+<div class="card">
+<h2 id="roomTitle">כיתת לימוד</h2>
+<button class="secondary" onclick="showInvite()">הזמנת חברות</button>
+<div id="inviteArea" class="hidden">
+<p>קישור הזמנה לכיתה:</p>
+<input id="inviteLink" readonly>
+<button onclick="copyInvite()">העתקת קישור</button>
+<div id="qrcode"></div>
+</div>
+<h3>הודעות הכיתה</h3>
+<div id="messages"></div>
+<input id="messageText" placeholder="כתבי הודעה לכיתה...">
+<button onclick="sendMessage()">שליחה</button>
+</div>
+</section>
+
+<section id="tutor" class="page">
+<div class="topbuttons"><button onclick="goBack()">← חזרה</button><button class="secondary" onclick="goHome()">בית</button></div>
+<div class="card">
+<h2>Studyly AI 🤖</h2>
+<p>כאן יהיה המורה הפרטי שלך. חיבור למודל AI דורש שירות AI ושרת מאובטח נוסף.</p>
+<textarea id="question" placeholder="כתבי איזה נושא את רוצה להבין..."></textarea>
+<button onclick="alert('חיבור Studyly AI יוגדר בשלב הבא.')">שליחה</button>
+</div>
+</section>
+
+<section id="mail" class="page">
+<div class="topbuttons"><button onclick="goBack()">← חזרה</button><button class="secondary" onclick="goHome()">בית</button></div>
+<div class="card">
+<h2>הדואר שלי</h2>
+<p>חיבור לתיבת דואר אמיתית יוגדר בנפרד ובהרשאה מתאימה.</p>
+</div>
+</section>
+
+<section id="profilePage" class="page">
+<div class="topbuttons"><button onclick="goBack()">← חזרה</button><button class="secondary" onclick="goHome()">בית</button></div>
+<div class="card">
+<h2>הפרופיל שלי</h2>
+<p id="profileInfo"></p>
+</div>
+</section>
+
+</main>
+<div id="toast"></div>
+
+<script>
+// חיבור Firebase של Studyly
+const firebaseConfig = {
+  apiKey: "AIzaSyCROOCXOEi1rGHdbJEVvd3sfLTk8rI1KfY",
+  authDomain: "studyly-7dff6.firebaseapp.com",
+  projectId: "studyly-7dff6",
+  storageBucket: "studyly-7dff6.firebasestorage.app",
+  messagingSenderId: "763240547013",
+  appId: "1:763240547013:web:e02b76cd75383691a5a6ac",
+  measurementId: "G-BDY8X83DZB"
+};
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+let currentUser = null;
+let currentProfile = null;
+let currentSubject = null;
+let currentGroup = null;
+let history = [];
+let unsubscribeMessages = null;
+
+function notify(text){
+ const el=document.getElementById('toast');
+ el.textContent=text;
+ el.style.display='block';
+ setTimeout(()=>el.style.display='none',3000);
+}
+
+function showPage(id){
+ const active=document.querySelector('.page.active');
+ if(active && active.id!==id) history.push(active.id);
+ document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+ document.getElementById(id).classList.add('active');
+}
+function goBack(){
+ const previous=history.pop()||'home';
+ document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+ document.getElementById(previous).classList.add('active');
+}
+function goHome(){history=[];showPage('home')}
+
+function localGet(key){
+ try{return JSON.parse(localStorage.getItem('studyly_'+key))||[]}
+ catch(e){return []}
+}
+function localSave(key,value){
+ localStorage.setItem('studyly_'+key,JSON.stringify(value));
+}
+
+async function register(){
+ const email=document.getElementById('email').value.trim();
+ const password=document.getElementById('password').value;
+ try{
+  await auth.createUserWithEmailAndPassword(email,password);
+ }catch(e){document.getElementById('authMessage').textContent=e.message}
+}
+async function login(){
+ const email=document.getElementById('email').value.trim();
+ const password=document.getElementById('password').value;
+ try{
+  await auth.signInWithEmailAndPassword(email,password);
+ }catch(e){document.getElementById('authMessage').textContent=e.message}
+}
+async function logout(){await auth.signOut()}
+
+auth.onAuthStateChanged(async user=>{
+ currentUser=user;
+ if(!user){showPage('auth');return}
+ try{
+  const doc=await db.collection('users').doc(user.uid).get();
+  if(!doc.exists){showPage('profileSetup');return}
+  currentProfile=doc.data();
+  document.getElementById('welcome').textContent='שלום, '+currentProfile.username;
+  document.getElementById('profileInfo').textContent='שם משתמש: '+currentProfile.username;
+  showPage('home');
+  renderSubjects();renderExams();renderTasks();renderProgress();loadGroups();
+ }catch(e){notify('לא ניתן לטעון את הפרופיל. יש לבדוק את כללי האבטחה ב-Firebase.')}
+});
+
+async function saveProfile(){
+ const username=document.getElementById('username').value.trim().toLowerCase();
+ if(!/^[a-zA-Z0-9א-ת_]{3,20}$/.test(username)){
+  notify('בחרי שם משתמש באורך 3 עד 20 תווים.');return;
+ }
+ try{
+  const existing=await db.collection('usernames').doc(username).get();
+  if(existing.exists){notify('שם המשתמש כבר תפוס.');return}
+  const batch=db.batch();
+  batch.set(db.collection('users').doc(currentUser.uid),{
+   username,createdAt:firebase.firestore.FieldValue.serverTimestamp()
+  });
+  batch.set(db.collection('usernames').doc(username),{
+   uid:currentUser.uid,username
+  });
+  await batch.commit();
+  currentProfile={username};
+  document.getElementById('welcome').textContent='שלום, '+username;
+  showPage('home');
+ }catch(e){notify('שמירת הפרופיל נכשלה. בדקי את כללי האבטחה.')}
+}
+
+// מקצועות וסיכומים נשמרים במכשיר זה
+function addSubject(){
+ const name=document.getElementById('subjectName').value.trim();
+ if(!name)return;
+ const list=localGet('subjects');
+ list.push({id:Date.now(),name});
+ localSave('subjects',list);
+ document.getElementById('subjectName').value='';
+ renderSubjects();
+}
+function renderSubjects(){
+ const box=document.getElementById('subjects');box.innerHTML='';
+ localGet('subjects').forEach(s=>{
+  const d=document.createElement('div');d.className='item';
+  const b=document.createElement('button');b.textContent='פתיחת מחברת';
+  b.onclick=()=>openNotebook(s.id,s.name);
+  const t=document.createElement('strong');t.textContent=s.name;
+  d.append(t,b);box.append(d);
+ });
+}
+function openNotebook(id,name){
+ currentSubject=id;
+ document.getElementById('notebookTitle').textContent='המחברת שלי – '+name;
+ renderSummaries();showPage('notebook');
+}
+function saveSummary(){
+ const title=document.getElementById('summaryTitle').value.trim();
+ const content=document.getElementById('summaryContent').value.trim();
+ if(!title||!content){notify('מלאי כותרת ותוכן.');return}
+ const list=localGet('summaries');
+ list.push({id:Date.now(),subject:currentSubject,title,content});
+ localSave('summaries',list);
+ document.getElementById('summaryTitle').value='';
+ document.getElementById('summaryContent').value='';
+ renderSummaries();renderProgress();
+}
+function renderSummaries(){
+ const box=document.getElementById('summaries');box.innerHTML='';
+ localGet('summaries').filter(s=>s.subject===currentSubject).forEach(s=>{
+  const d=document.createElement('div');d.className='item';
+  const h=document.createElement('h3');h.textContent=s.title;
+  const p=document.createElement('p');p.textContent=s.content;
+  const edit=document.createElement('button');edit.textContent='עריכה';
+  edit.onclick=()=>{
+   document.getElementById('summaryTitle').value=s.title;
+   document.getElementById('summaryContent').value=s.content;
+   const saveButton=document.querySelector('#notebook button[onclick="saveSummary()"]');
+   saveButton.textContent='שמירת שינויים';
+   saveButton.onclick=()=>{
+    s.title=document.getElementById('summaryTitle').value.trim();
+    s.content=document.getElementById('summaryContent').value.trim();
+    localSave('summaries',localGet('summaries').map(x=>x.id===s.id?s:x));
+    saveButton.textContent='שמירת סיכום';saveButton.onclick=saveSummary;
+    document.getElementById('summaryTitle').value='';
+    document.getElementById('summaryContent').value='';
+    renderSummaries();
+   };
+  };
+  const del=document.createElement('button');del.className='danger';del.textContent='מחיקה';
+  del.onclick=()=>{localSave('summaries',localGet('summaries').filter(x=>x.id!==s.id));renderSummaries();renderProgress()};
+  d.append(h,p,edit,del);box.append(d);
+ });
+}
+
+// מבחנים
+function addExam(){
+ const name=document.getElementById('examName').value.trim();
+ const date=document.getElementById('examDate').value;
+ if(!name||!date)return notify('מלאי שם ותאריך.');
+ const list=localGet('exams');list.push({id:Date.now(),name,date,topics:document.getElementById('examTopics').value});
+ localSave('exams',list);
+ document.getElementById('examName').value='';document.getElementById('examTopics').value='';
+ renderExams();renderProgress();
+}
+function renderExams(){
+ const box=document.getElementById('examList');box.innerHTML='';
+ localGet('exams').sort((a,b)=>a.date.localeCompare(b.date)).forEach(e=>{
+  const d=document.createElement('div');d.className='item';
+  const h=document.createElement('strong');h.textContent=e.name+' – '+e.date;
+  const p=document.createElement('p');p.textContent=e.topics;
+  d.append(h,p);box.append(d);
+ });
+}
+
+// לוח זמנים
+function addTask(){
+ const name=document.getElementById('taskName').value.trim();
+ const date=document.getElementById('taskDate').value;
+ const time=document.getElementById('taskTime').value;
+ if(!name||!date||!time)return notify('מלאי משימה, תאריך ושעה.');
+ const list=localGet('tasks');list.push({id:Date.now(),name,date,time});
+ localSave('tasks',list);
+ document.getElementById('taskName').value='';
+ renderTasks();
+}
+function renderTasks(){
+ const box=document.getElementById('taskList');box.innerHTML='';
+ localGet('tasks').sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).forEach(t=>{
+  const d=document.createElement('div');d.className='item';
+  d.textContent=t.name+' – '+t.date+' בשעה '+t.time;box.append(d);
+ });
+}
+function renderProgress(){
+ const summaries=localGet('summaries').length;
+ const exams=localGet('exams').length;
+ document.getElementById('progressInfo').textContent=
+ 'סיכומים שיצרת: '+summaries+' | מבחנים שהוספת: '+exams;
+}
+
+// כיתות לימוד ב-Firebase 
+async function joinGroup(){
+ const code=document.getElementById('joinCode').value.trim().toUpperCase();
+ if(!code)return;
+ try{
+  const snap=await db.collection('groups').where('code','==',code).limit(1).get();
+  if(snap.empty)return notify('לא נמצאה כיתה עם הקוד הזה.');
+  const doc=snap.docs[0],data=doc.data();
+  if(!data.members.includes(currentUser.uid)){
+   await doc.ref.update({members:firebase.firestore.FieldValue.arrayUnion(currentUser.uid)});
+   await db.collection('users').doc(currentUser.uid).collection('groups').doc(doc.id).set({name:data.name});
+  }
+  notify('הצטרפת לכיתה!');
+  loadGroups();
+ }catch(e){notify('לא ניתן להצטרף. בדקי את כללי האבטחה.')}
+}
+async function createGroup(){
+ const name=document.getElementById('groupName').value.trim();
+ if(!name)return notify('כתבי שם לכיתה.');
+
+ try{
+  const ref=db.collection('groups').doc();
+  const code=ref.id.substring(0,8).toUpperCase();
+
+  await ref.set({
+   name,
+   code,
+   ownerId:currentUser.uid,
+   members:[currentUser.uid],
+   createdAt:firebase.firestore.FieldValue.serverTimestamp()
+  });
+
+  await db.collection('users')
+   .doc(currentUser.uid)
+   .collection('groups')
+   .doc(ref.id)
+   .set({name});
+
+  document.getElementById('groupName').value='';
+  notify('הכיתה נוצרה!');
+  loadGroups();
+
+ }catch(e){
+  console.error('Create group error:',e);
+  notify('יצירת הכיתה נכשלה: '+e.message);
+ }
+}
+
+async function findUser(){
+ const username=document.getElementById('findUsername').value.trim().toLowerCase();
+ const box=document.getElementById('userResult');box.textContent='';
+ if(!username)return;
+ try{
+  const doc=await db.collection('usernames').doc(username).get();
+  if(!doc.exists){box.textContent='לא נמצאה משתמשת בשם הזה.';return}
+  box.textContent='נמצאה משתמשת בשם '+username+'. כדי להזמין אותה, שתפי איתה קישור לכיתה.';
+ }catch(e){box.textContent='החיפוש לא זמין כרגע. בדקי את כללי האבטחה.'}
+}
+
+
+async function loadGroups(){
+ if(!currentUser)return;
+
+ try{
+  const snap=await db.collection('users')
+   .doc(currentUser.uid)
+   .collection('groups').get();
+
+  const box=document.getElementById('groupList');
+  box.innerHTML='';
+
+  for(const doc of snap.docs){
+   const data=doc.data();
+   const groupRef=db.collection('groups').doc(doc.id);
+   const groupSnap=await groupRef.get();
+
+   const d=document.createElement('div');
+   d.className='item';
+
+   const t=document.createElement('strong');
+   t.textContent=data.name;
+
+   const b=document.createElement('button');
+   b.textContent='פתיחת הכיתה';
+   b.onclick=()=>openGroup(doc.id,data.name);
+
+   d.append(t,b);
+
+   const isOwner=groupSnap.exists &&
+    groupSnap.data().ownerId===currentUser.uid;
+
+   if(isOwner){
+    const del=document.createElement('button');
+    del.textContent='🗑️ מחיקת כיתה';
+    del.style.background='#d9537a';
+
+    del.onclick=async()=>{
+     if(!confirm('למחוק את הכיתה "'+data.name+'" ואת כל ההודעות שבה?'))return;
+
+     try{
+      const freshGroup=await groupRef.get();
+
+      if(!freshGroup.exists ||
+         freshGroup.data().ownerId!==currentUser.uid){
+       notify('אין לך הרשאה למחוק את הכיתה.');
+       return;
+      }
+
+      const messagesRef=groupRef.collection('messages');
+      let messages=await messagesRef.limit(400).get();
+
+      while(!messages.empty){
+       const batch=db.batch();
+
+       messages.docs.forEach(message=>{
+        batch.delete(message.ref);
+       });
+
+       await batch.commit();
+
+       messages=await messagesRef.limit(400).get();
+      }
+
+      if(currentGroup===doc.id && unsubscribeMessages){
+       unsubscribeMessages();
+       unsubscribeMessages=null;
+       currentGroup=null;
+      }
+
+      await groupRef.delete();
+
+      await db.collection('users')
+       .doc(currentUser.uid)
+       .collection('groups')
+       .doc(doc.id).delete();
+
+      notify('הכיתה וההודעות נמחקו בהצלחה!');
+      await loadGroups();
+
+     }catch(e){
+      console.error('Delete group error:',e);
+      notify('מחיקת הכיתה נכשלה: '+e.message);
+     }
+    };
+
+    d.append(del);
+   }
+
+   box.append(d);
+  }
+
+ }catch(e){
+  console.error('Load groups error:',e);
+  notify('לא ניתן לטעון את הכיתות: '+e.message);
+ }
+}
+
+
+async function openGroup(id,name){
+ currentGroup=id;
+ document.getElementById('roomTitle').textContent=name;
+ showPage('groupRoom');
+ if(unsubscribeMessages)unsubscribeMessages();
+ unsubscribeMessages=db.collection('groups').doc(id).collection('messages')
+ .orderBy('createdAt').limit(100).onSnapshot(snap=>{
+  const box=document.getElementById('messages');box.innerHTML='';
+  snap.forEach(doc=>{
+   const m=doc.data(),d=document.createElement('div');
+   d.className='message'+(m.uid===currentUser.uid?' mine':'');
+   const strong=document.createElement('strong');strong.textContent=m.username+': ';
+   const span=document.createElement('span');span.textContent=m.text;
+   d.append(strong,span);box.append(d);
+  });
+ });
+}
+async function sendMessage(){
+ const text=document.getElementById('messageText').value.trim();
+ if(!text||!currentGroup)return;
+ try{
+  await db.collection('groups').doc(currentGroup).collection('messages').add({
+   uid:currentUser.uid,username:currentProfile.username,text,
+   createdAt:firebase.firestore.FieldValue.serverTimestamp()
+  });
+  document.getElementById('messageText').value='';
+ }catch(e){notify('שליחת ההודעה נכשלה.')}
+}
+async function showInvite(){
+ const doc=await db.collection('groups').doc(currentGroup).get();
+ if(!doc.exists)return;
+ const code=doc.data().code;
+ const link=location.origin+location.pathname+'?join='+code;
+ document.getElementById('inviteLink').value=link;
+ document.getElementById('inviteArea').classList.remove('hidden');
+ const qr=document.getElementById('qrcode');qr.innerHTML='';
+ new QRCode(qr,{text:link,width:180,height:180});
+}
+function copyInvite(){
+ const el=document.getElementById('inviteLink');
+ el.select();document.execCommand('copy');notify('הקישור הועתק.');
+}
+
+// קישור הזמנה לאחר התחברות
+async function checkInvite(){
+ const code=new URLSearchParams(location.search).get('join');
+ if(code && currentUser){
+  document.getElementById('joinCode').value=code;
+  showPage('groups');
+ }
+}
+</script>
+</body>
+</html>
